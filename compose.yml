@@ -1,0 +1,40 @@
+services:
+  django:
+    container_name: django-admin
+    build:
+      context: .
+      dockerfile: ./deploy/docker/local/py/Dockerfile
+    command: poetry run python ./src/manage.py runserver 0.0.0.0:8000
+    volumes:
+      - ./pyproject.toml:/py/pyproject.toml
+      - ./poetry.lock:/py/poetry.lock
+      - ./src:/py/src
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    tty: true
+    stdin_open: true
+    depends_on:
+      - db-django
+  db-django:
+    container_name: django-db
+    build:
+      context: .
+      dockerfile: ./deploy/docker/local/db/Dockerfile
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      TZ: Asia/Tokyo
+      # ローカル環境でもパスワードを有効化する設定
+      POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256 --auth-host=scram-sha-256
+    volumes:
+      - ./deploy/docker/local/db/init:/docker-entrypoint-initdb.d
+      - db-django-data:/var/lib/postgresql
+    ports:
+      - "5432:5432"
+    env_file:
+      - .env
+volumes:
+  db-django-data:
